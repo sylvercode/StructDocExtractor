@@ -24,15 +24,20 @@ public static class ExtractionManifestValidator
 
         try
         {
-            if (Uri.TryCreate(outputDirectory, UriKind.Absolute, out Uri? outputUri)
-                && !outputUri.IsFile)
+            if (Uri.TryCreate(outputDirectory, UriKind.Absolute, out Uri? outputUri))
             {
-                UriBuilder builder = new(outputUri);
-                if (!builder.Path.EndsWith('/'))
-                    builder.Path += "/";
-                builder.Query = string.Empty;
-                builder.Fragment = string.Empty;
-                return builder.Uri.AbsoluteUri;
+                if (!outputUri.IsFile)
+                {
+                    UriBuilder builder = new(outputUri);
+                    if (!builder.Path.EndsWith('/'))
+                        builder.Path += "/";
+                    builder.Query = string.Empty;
+                    builder.Fragment = string.Empty;
+                    return builder.Uri.AbsoluteUri;
+                }
+
+                if (outputDirectory.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
+                    outputDirectory = outputUri.LocalPath;
             }
 
             return Path.TrimEndingDirectorySeparator(Path.GetFullPath(outputDirectory));

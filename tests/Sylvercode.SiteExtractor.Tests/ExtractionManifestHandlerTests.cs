@@ -36,6 +36,84 @@ public class ExtractionManifestHandlerTests_OnNext
             linked.SourceBaseUri.AbsoluteUri);
     }
 
+    [Fact]
+    public void ExtractionStarted_LoadsLinkedManifestFromFileUri()
+    {
+        string root = Path.Combine(
+            Path.GetTempPath(), "DDBMarkdown-manifest-tests", Guid.NewGuid().ToString("N"));
+        string linkedRoot = Path.Combine(root, "linked output");
+        try
+        {
+            DirectoryExtractionManifestStore store = new();
+            store.Write(
+                linkedRoot,
+                new ExtractionManifest(
+                    1,
+                    new Uri("https://other.example/docs/"),
+                    [new(new Uri("https://other.example/docs/page"), "page.md")]));
+            ExtractionManifestCatalog catalog = new();
+            SiteExtractorOptions options = new()
+            {
+                SourceAuthority = "https://example.com",
+                SourceBasePath = "/docs",
+                OutputDirectory = Path.Combine(root, "current"),
+                LinkedExtractions =
+                [
+                    new LinkedExtractionOptions
+                    {
+                        OutputDirectory = new Uri(linkedRoot + Path.DirectorySeparatorChar).AbsoluteUri,
+                    },
+                ],
+            };
+            IOptions<SiteExtractorOptions> siteOptions = Options.Create(options);
+            ExtractionManifestHandler handler = new(
+                siteOptions, store, catalog, new RemoveAllUriQueryIdentityFilter(),
+                new DirectoryDataStore(siteOptions));
+
+            handler.OnNext(new ExtractionStarted(new Uri("https://example.com/docs/start")));
+
+            KeyValuePair<string, ExtractionManifest> linked = Assert.Single(catalog.LinkedManifests);
+            Assert.Equal(linkedRoot, linked.Key);
+            Assert.Equal("page.md", Assert.Single(linked.Value.Entries).OutputFile);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ExtractionStarted_RejectsFileUriOverlappingCurrentRoot(bool nested)
+    {
+        string currentRoot = Path.Combine(
+            Path.GetTempPath(), "DDBMarkdown-manifest-tests", Guid.NewGuid().ToString("N"), "current output");
+        string linkedRoot = nested ? Path.Combine(currentRoot, "nested output") : currentRoot;
+        SiteExtractorOptions options = new()
+        {
+            SourceAuthority = "https://example.com",
+            SourceBasePath = "/docs",
+            OutputDirectory = currentRoot,
+            LinkedExtractions =
+            [
+                new LinkedExtractionOptions
+                {
+                    OutputDirectory = new Uri(linkedRoot + Path.DirectorySeparatorChar).AbsoluteUri,
+                },
+            ],
+        };
+        IOptions<SiteExtractorOptions> siteOptions = Options.Create(options);
+        ExtractionManifestHandler handler = new(
+            siteOptions, new MemoryExtractionManifestStore(), new ExtractionManifestCatalog(),
+            new RemoveAllUriQueryIdentityFilter(), new MemoryDataStore(siteOptions));
+
+        InvalidOperationException exception = Assert.Throws<InvalidOperationException>(
+            () => handler.OnNext(new ExtractionStarted(new Uri("https://example.com/docs/start"))));
+
+        Assert.Contains("overlaps", exception.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>Verifies that successful completion writes only output-producing resources.</summary>
     [Fact]
     public void ExtractionCompleted_WritesCurrentManifest()

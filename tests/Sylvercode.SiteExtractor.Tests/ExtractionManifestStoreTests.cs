@@ -6,6 +6,16 @@ namespace Sylvercode.SiteExtractor.Tests;
 public class ExtractionManifestStoreTests
 {
     [Fact]
+    public void GetCanonicalOutputRoot_NativePathWithPercentEscape_IsNotDecoded()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "literal%20name");
+
+        string result = ExtractionManifestValidator.GetCanonicalOutputRoot(root, "outputDirectory");
+
+        Assert.Equal(Path.GetFullPath(root), result);
+    }
+
+    [Fact]
     public void WriteThenLoad_RoundTripsInStableOrder()
     {
         string root = NewTemporaryDirectory();
