@@ -155,9 +155,7 @@ public class Worker(
     "SourceAuthority": "https://example.com",
     "SourceBasePath": "/articles",
     "OutputDirectory": "./output",
-    "LinkedExtractions": [
-      { "OutputDirectory": "./reference-output" }
-    ]
+    "LinkedExtractions": []
   }
 }
 ```
@@ -232,6 +230,19 @@ mappings.
 For an output tree created by an older version, rerun the extraction once against that same
 output directory. A successful ordinary extraction writes the manifest and completes migration;
 there is no separate migration command, manual mapping, or legacy-directory scan.
+
+After a previous extraction has created `./reference-output/extraction-manifest.json`, configure
+that output root as a linked extraction in the current extraction's `SiteExtractor` settings:
+
+```json
+{
+  "LinkedExtractions": [
+    { "OutputDirectory": "./reference-output" }
+  ]
+}
+```
+
+The previous extraction must use a source base that does not overlap the current source base.
 
 ---
 
