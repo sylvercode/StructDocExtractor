@@ -1,4 +1,5 @@
 using Sylvercode.SiteExtractor.Resources;
+using Sylvercode.SiteExtractor.Tests.Fakes;
 using Sylvercode.SiteExtractor.Tests.Stubs;
 using Sylvercode.StructDocExtractor.Model;
 
@@ -7,6 +8,26 @@ namespace Sylvercode.SiteExtractor.Tests;
 /// <summary>Tests for <see cref="ReferencerUpdater.UpdateReferencers"/> rewriting embedded URIs.</summary>
 public class ReferencerUpdaterTests_UpdateReferencers
 {
+    [Fact]
+    public void QueryVariantReference_ResolvesIdentityAndPreservesFragment()
+    {
+        Resource referencerResource = new(new Uri("https://example.com/page"));
+        List<IStructDocReferencer> referencers =
+        [
+            new UriReferenceNode("https://example.com/page", "https://example.com/ref?token=second#section"),
+        ];
+        ResourceRepository resources = new(new FakeResourceProcessoProvider(true));
+        Resource target = resources.Add(
+            new Uri("https://example.com/ref?token=first")).resource;
+        target.UriTranslater = ResourceUriTranslater.NewBaseTranslater(
+            new Uri("https://example.com/"), new Uri("https://test.com/"));
+        target.MarkAsExtractionPrepared();
+
+        new ReferencerUpdater().UpdateReferencers(referencerResource, referencers, resources);
+
+        Assert.Equal("https://test.com/ref#section", referencers[0].GetReference());
+    }
+
     /// <summary>Verifies that referencers whose target URIs are in the tracked resource repository are updated to translated URIs.</summary>
     [Fact]
     public void WithReferencersFoundInTrackedResources_ReferencersUpdated()

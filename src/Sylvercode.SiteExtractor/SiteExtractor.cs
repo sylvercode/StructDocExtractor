@@ -54,7 +54,7 @@ public partial class SiteExtractor(
 
                 KeyValuePair<string, object?>[] pullScopeState =
                 [
-                    new("Uri", resource.Uri),
+                    new("Uri", resource.IdentityUri),
                     new("Processor", processor.GetType().Name),
                 ];
                 using var logScope = _logger.BeginScope(pullScopeState);
@@ -85,7 +85,7 @@ public partial class SiteExtractor(
                     operation = nameof(ContinueProcess);
                     KeyValuePair<string, object?>[] continueScopeState =
                     [
-                        new("Uri", resource.Uri),
+                        new("Uri", resource.IdentityUri),
                         new("Processor", result.Processor.GetType().Name),
                     ];
                     using var logScope = _logger.BeginScope(continueScopeState);
@@ -128,7 +128,7 @@ public partial class SiteExtractor(
         catch (Exception exception)
         {
             resource.MarkAsFailed();
-            LogResourceProcessFailed(exception, resource.Uri, nameof(Process));
+            LogResourceProcessFailed(exception, resource.IdentityUri, nameof(Process));
             throw;
         }
     }
@@ -144,7 +144,7 @@ public partial class SiteExtractor(
         catch (Exception exception)
         {
             resource.MarkAsFailed();
-            LogResourceProcessFailed(exception, resource.Uri, nameof(ContinueProcess));
+            LogResourceProcessFailed(exception, resource.IdentityUri, nameof(ContinueProcess));
             throw;
         }
     }

@@ -10,7 +10,6 @@ namespace Sylvercode.SiteExtractor.Manifest;
 /// <param name="options">The configured current extraction roots.</param>
 /// <param name="manifestStore">The store used for linked and current manifests.</param>
 /// <param name="catalog">The linked-manifest catalog retained for later resolution.</param>
-/// <param name="queryIdentityFilter">The policy used to canonicalize persisted source identity.</param>
 /// <param name="dataStore">The active output datastore supplying the canonical output base URI.</param>
 /// <remarks>
 /// This observer is stateless between extraction calls. It derives both current roots from
@@ -20,7 +19,6 @@ public sealed class ExtractionManifestHandler(
     IOptions<SiteExtractorOptions> options,
     IExtractionManifestStore manifestStore,
     IExtractionManifestCatalog catalog,
-    IUriQueryIdentityFilter queryIdentityFilter,
     IDataStore dataStore) : IExtractionObserver
 {
     /// <inheritdoc/>
@@ -91,7 +89,7 @@ public sealed class ExtractionManifestHandler(
                 continue;
 
             Uri sourceUri = ExtractionManifestValidator.NormalizeSourceUri(
-                queryIdentityFilter.Filter(resource.Uri),
+                resource.IdentityUri,
                 "sourceUri",
                 outputRoot);
             if (resource.OutputKind == ResourceOutputKind.Document)

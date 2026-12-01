@@ -18,6 +18,7 @@ public interface IResourceProcessorResult
     MetadataDictionary NewMetadata { get; }
 
     /// <summary>Gets the <see cref="IResourceUriTranslater"/> to assign to the resource after processing, or <see langword="null"/> if no change is needed.</summary>
+    /// <remarks>The translator receives the resource's filtered identity and must describe the destination produced by the processor.</remarks>
     IResourceUriTranslater? ResourceUriTranslaterToSet { get; }
 
     /// <summary>Gets the extraction outcome produced by this completed processing step.</summary>

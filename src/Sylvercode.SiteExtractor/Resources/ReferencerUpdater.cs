@@ -36,7 +36,7 @@ public partial class ReferencerUpdater(ILogger<ReferencerUpdater>? logger = null
                 continue;
             }
 
-            referencer.UpdateReference(resource.TranslateUri(refUri).ToString());
+            referencer.UpdateReference(resource.TranslateReference(refUri).ToString());
         }
     }
 

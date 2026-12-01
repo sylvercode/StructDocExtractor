@@ -199,8 +199,8 @@ exact source URI that produced each output file:
 }
 ```
 
-Source URIs are absolute and fragment-free; query strings are retained because they identify
-different source resources. Output paths are normalized relative paths below the output root
+Source URIs are absolute and fragment-free; their query strings follow the configured identity
+policy. Output paths are normalized relative paths below the output root
 and always use `/` separators. Absolute paths, empty paths, traversal through `.` or `..`, and
 the reserved root-level `extraction-manifest.json` path are rejected.
 
@@ -215,14 +215,19 @@ or nested output roots and overlapping source bases are rejected before crawling
 
 The framework distinguishes three URI forms:
 
-1. the URI used by the source/download pipeline;
-2. the canonical `SourceUri` persisted in the manifest;
+1. the `Resource.SourceUri` used by the source/download pipeline;
+2. the `Resource.IdentityUri` persisted in the manifest;
 3. the physical `outputFile` path written by the data store.
 
-By default `RemoveAllUriQueryIdentityFilter` removes query parameters before document URI
-translation and manifest source canonicalization. Register a custom `IUriQueryIdentityFilter`
-or `PreserveAllUriQueryIdentityFilter` when query parameters carry source identity. Fragments are
-preserved for reference translation but never stored as part of a manifest source or output file.
+By default `RemoveAllUriQueryIdentityFilter` removes query parameters from resource identities
+when resources are discovered. URI variants with the same filtered identity are tracked once;
+the first discovered URI, including its original query, is used for downloading. Register a custom
+`IUriQueryIdentityFilter` or `PreserveAllUriQueryIdentityFilter` when query parameters carry source
+identity. Each `IResourceProcessor` owns this policy and creates resources with separate source and
+identity values. The tracker delegates resource creation to that processor. The repository asks the
+selected processor for `GetIdentityUri` during source-URI lookups, then uses a single canonical index;
+it does not own a filter. Fragments are preserved for reference translation
+but never stored as part of a manifest source or output file.
 The final output path always ignores query and fragment because the datastore writes by path.
 Distinct canonical sources that still resolve to the same output file are rejected as duplicate
 mappings.

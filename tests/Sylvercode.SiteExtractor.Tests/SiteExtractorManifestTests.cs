@@ -276,12 +276,76 @@ public class SiteExtractorManifestTests
         Assert.Equal(new byte[] { 1, 2, 3 }, copied.ToArray());
         Assert.Equal(expectedOutput, DataStorePathResolver.Resolve(dataStore.BaseUri, Assert.Single(dataStore).Key).RelativePath);
         Resource resource = Assert.Single(observer.Resources!);
+        Assert.Equal(sourceUri, resource.SourceUri);
+        Assert.Equal(
+            preserveQuery ? sourceUri : new Uri("https://example.com/docs/logo.png"),
+            resource.IdentityUri);
         Assert.Equal(expectedOutput, DataStorePathResolver.Resolve(dataStore.BaseUri, resource.TranslatedResourceUri).RelativePath);
-        Uri link = resource.TranslateUri(new Uri(sourceUri.AbsoluteUri + "#detail"));
+        Uri linkSource = preserveQuery
+            ? new Uri(sourceUri.AbsoluteUri + "#detail")
+            : new Uri("https://example.com/docs/logo.png?token=another#detail");
+        Uri link = resource.TranslateReference(linkSource);
         Assert.Equal(expectedOutput, DataStorePathResolver.Resolve(dataStore.BaseUri, link).RelativePath);
         ExtractionManifest manifest = Assert.Single(
             host.Services.GetRequiredService<MemoryExtractionManifestStore>().Manifests).Value;
         Assert.Equal(expectedOutput, Assert.Single(manifest.Entries).OutputFile);
+        Assert.Equal(resource.IdentityUri, Assert.Single(manifest.Entries).SourceUri);
+    }
+
+    [Fact]
+    public void Extract_QueryVariantsShareAssetAndDownloadFirstOriginalUri()
+    {
+        Uri first = new("https://example.com/docs/logo.png?token=first");
+        Uri second = new("https://example.com/docs/logo.png?token=second");
+        ResourceProcessorMock pageProcessor = new();
+        pageProcessor.AddResult((processor, resource) =>
+            new ResourceProcessorResultMock(processor, resource, [first, second])
+            {
+                ResourceUriTranslaterToSet = new FixedTranslater("page.md"),
+                ExtractionState = ResourceExtractionState.OutputProduced,
+                OutputKind = ResourceOutputKind.Document,
+            });
+        CaptureCompletedResources observer = new();
+        using IHost host = Host.CreateDefaultBuilder()
+            .ConfigureServices(services =>
+            {
+                services.Configure<SiteExtractorOptions>(options =>
+                {
+                    options.SourceAuthority = "https://example.com";
+                    options.SourceBasePath = "/docs";
+                    options.OutputDirectory = "memory://output/";
+                });
+                services.Configure<MemorySiteSource<byte[]>.Options>(options =>
+                    options.BaseUri = new Uri("https://example.com/docs/"));
+                services.AddMemorySiteSource<byte[]>();
+                services.AddMemoryDataStore();
+                services.AddMemoryExtractionManifestStore();
+                services.Configure<ResourceCopierOptions>(options =>
+                {
+                    options.IsOutputPathAbsolute = false;
+                    options.OutputPath = "assets";
+                });
+                services.AddImageCopierProcessor();
+                services.AddResourceProcessor(pageProcessor, new UriMatcherByBase(new Uri("https://example.com/docs/")));
+                services.AddResourceProcessorProvider();
+                services.AddSingleton<IExtractionObserver>(observer);
+                services.AddSiteExtractor();
+            })
+            .Build();
+        host.Services.GetRequiredService<MemorySiteSource<byte[]>>().Add(first, [1, 2, 3]);
+
+        host.Services.GetRequiredService<SiteExtractor>().Extract(new Uri("https://example.com/docs/page"));
+
+        Resource asset = observer.Resources![second];
+        Assert.Equal(first, asset.SourceUri);
+        Assert.Equal(new Uri("https://example.com/docs/logo.png"), asset.IdentityUri);
+        Assert.Equal(2, observer.Resources.Count);
+        MemoryDataStore dataStore = host.Services.GetRequiredService<MemoryDataStore>();
+        Assert.Equal(new byte[] { 1, 2, 3 }, dataStore[new Uri("memory://output/assets/logo.png")].ToArray());
+        ExtractionManifest manifest = Assert.Single(
+            host.Services.GetRequiredService<MemoryExtractionManifestStore>().Manifests).Value;
+        ExtractionManifestEntry entry = Assert.Single(manifest.Entries, entry => entry.SourceUri == asset.IdentityUri);
+        Assert.Equal("assets/logo.png", entry.OutputFile);
     }
 
     [Fact]

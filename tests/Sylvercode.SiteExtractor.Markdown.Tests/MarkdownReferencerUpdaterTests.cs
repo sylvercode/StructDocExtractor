@@ -1,10 +1,27 @@
 using Sylvercode.SiteExtractor.Resources;
+using Sylvercode.SiteExtractor.Tests.Fakes;
 using Sylvercode.StructDocExtractor.Model;
 namespace Sylvercode.SiteExtractor.Markdown.Tests;
 
 /// <summary>Tests for <see cref="MarkdownReferencerUpdater.UpdateReferencers"/> rewriting Markdown links.</summary>
 public class MarkdownReferencerUpdaterTests_UpdateReferencers
 {
+    [Fact]
+    public void QueryVariantReference_ResolvesIdentityAndPreservesFragment()
+    {
+        ReferencerNode referencer = new("http://example.com/ref?token=second#frag");
+        ResourceRepository resources = new(new FakeResourceProcessoProvider(true))
+        {
+            new Uri("http://example.com/ref?token=first")
+        };
+        Resource referencerResource = resources.Add(new Uri("http://example.com/referer")).resource;
+        PrepareOutputDestinations(resources);
+
+        new MarkdownReferencerUpdater().UpdateReferencers(referencerResource, [referencer], resources);
+
+        Assert.Equal("wiki:ref#^frag", referencer.Reference);
+    }
+
     /// <summary>Gets the base URI translater used across test cases.</summary>
     public static ResourceUriTranslater BaseTranslater { get; } = ResourceUriTranslater.NewBaseTranslater(
         new Uri("http://example.com/"),

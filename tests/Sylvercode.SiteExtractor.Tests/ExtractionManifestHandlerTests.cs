@@ -67,7 +67,7 @@ public class ExtractionManifestHandlerTests_OnNext
             };
             IOptions<SiteExtractorOptions> siteOptions = Options.Create(options);
             ExtractionManifestHandler handler = new(
-                siteOptions, store, catalog, new RemoveAllUriQueryIdentityFilter(),
+                siteOptions, store, catalog,
                 new DirectoryDataStore(siteOptions));
 
             handler.OnNext(new ExtractionStarted(new Uri("https://example.com/docs/start")));
@@ -106,7 +106,7 @@ public class ExtractionManifestHandlerTests_OnNext
         IOptions<SiteExtractorOptions> siteOptions = Options.Create(options);
         ExtractionManifestHandler handler = new(
             siteOptions, new MemoryExtractionManifestStore(), new ExtractionManifestCatalog(),
-            new RemoveAllUriQueryIdentityFilter(), new MemoryDataStore(siteOptions));
+            new MemoryDataStore(siteOptions));
 
         InvalidOperationException exception = Assert.Throws<InvalidOperationException>(
             () => handler.OnNext(new ExtractionStarted(new Uri("https://example.com/docs/start"))));
@@ -146,8 +146,12 @@ public class ExtractionManifestHandlerTests_OnNext
             store,
             new ExtractionManifestCatalog());
         ResourceRepository resources = [];
+        Uri sourceUri = new("https://example.com/docs/page?lang=en");
         Resource output = resources.Add(
-            new Uri("https://example.com/docs/page?lang=en")).resource;
+            new Resource(
+                sourceUri,
+                UriQueryIdentityFilters.Default.Filter(sourceUri),
+                isPullable: true)).resource;
         output.UriTranslater = new FixedTranslater("page.md?lang=en");
         output.MarkAsPulled(
             ResourceExtractionState.OutputProduced);
@@ -168,11 +172,14 @@ public class ExtractionManifestHandlerTests_OnNext
         MemoryExtractionManifestStore store = new();
         ExtractionManifestHandler handler = CreateHandler(
             store,
-            new ExtractionManifestCatalog(),
-            queryIdentityFilter: new PreserveAllUriQueryIdentityFilter());
-        ResourceRepository resources = [];
+            new ExtractionManifestCatalog());
+        ResourceRepository resources = new();
+        Uri sourceUri = new("https://example.com/docs/page?lang=en");
         Resource output = resources.Add(
-            new Uri("https://example.com/docs/page?lang=en")).resource;
+            new Resource(
+                sourceUri,
+                new PreserveAllUriQueryIdentityFilter().Filter(sourceUri),
+                isPullable: true)).resource;
         output.UriTranslater = new FixedTranslater("page.md?lang=en");
         output.MarkAsPulled(
             ResourceExtractionState.OutputProduced);
@@ -219,7 +226,6 @@ public class ExtractionManifestHandlerTests_OnNext
             siteOptions,
             store,
             new ExtractionManifestCatalog(),
-            new RemoveAllUriQueryIdentityFilter(),
             new MemoryDataStore(siteOptions));
         ResourceRepository resources = [];
         Resource resource = resources.Add(
@@ -242,17 +248,6 @@ public class ExtractionManifestHandlerTests_OnNext
         MemoryExtractionManifestStore store,
         ExtractionManifestCatalog catalog,
         params LinkedExtractionOptions[] linkedExtractions)
-        => CreateHandler(
-            store,
-            catalog,
-            new RemoveAllUriQueryIdentityFilter(),
-            linkedExtractions);
-
-    private static ExtractionManifestHandler CreateHandler(
-        MemoryExtractionManifestStore store,
-        ExtractionManifestCatalog catalog,
-        IUriQueryIdentityFilter queryIdentityFilter,
-        params LinkedExtractionOptions[] linkedExtractions)
     {
         SiteExtractorOptions options = new()
         {
@@ -268,7 +263,6 @@ public class ExtractionManifestHandlerTests_OnNext
             siteOptions,
             store,
             catalog,
-            queryIdentityFilter,
             new MemoryDataStore(siteOptions));
     }
 

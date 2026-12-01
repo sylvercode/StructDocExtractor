@@ -25,7 +25,8 @@ public class ResourceDataExtractorTests_Extract
         MockCallTracker calTracker,
         bool dataReturnsNull = false,
         bool extractNothing = false,
-        IUriRedirector? uriRedirector = null)
+        IUriRedirector? uriRedirector = null,
+        IUriQueryIdentityFilter? queryIdentityFilter = null)
     {
         IHostBuilder builder = Host.CreateDefaultBuilder();
 
@@ -48,11 +49,34 @@ public class ResourceDataExtractorTests_Extract
 
             if (uriRedirector is not null)
                 services.AddSingleton(uriRedirector);
+            if (queryIdentityFilter is not null)
+                services.AddSingleton(queryIdentityFilter);
 
             services.AddSingleton<IResourceDataExtractor<Uri>, ResourceDataExtractor<Uri>>();
         });
 
         return builder.Build();
+    }
+
+    [Theory]
+    [InlineData(false, "test://mock-input/")]
+    [InlineData(true, "test://mock-input/?lang=en")]
+    public void CreateResource_UsesProcessorIdentityPolicy(
+        bool preserveQuery,
+        string expectedIdentity)
+    {
+        MockCallTracker callTracker = new();
+        IUriQueryIdentityFilter filter = preserveQuery
+            ? new PreserveAllUriQueryIdentityFilter()
+            : new RemoveAllUriQueryIdentityFilter();
+        using IHost host = GetDefaultHost(callTracker, queryIdentityFilter: filter);
+        var extractor = host.Services.GetRequiredService<IResourceDataExtractor<Uri>>();
+        Uri sourceUri = new("test://mock-input?lang=en#section");
+
+        Resource resource = extractor.CreateResource(sourceUri);
+
+        Assert.Equal(expectedIdentity, resource.IdentityUri.AbsoluteUri);
+        Assert.Equal("test://mock-input/?lang=en", resource.SourceUri.AbsoluteUri);
     }
 
     /// <summary>Verifies that extracting an existing resource with no referenced URIs returns an unfinished result with a single node.</summary>

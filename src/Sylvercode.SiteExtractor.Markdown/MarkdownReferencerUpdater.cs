@@ -97,7 +97,7 @@ public partial class MarkdownReferencerUpdater(ILogger<MarkdownReferencerUpdater
             return;
         }
 
-        Uri translateUri = reference.TranslateUri(refUri);
+        Uri translateUri = reference.TranslateReference(refUri);
         LogUpdateToNoneUniqueRes(refUri, translateUri);
         string result = GetRelativeFromResource(referencerResource, translateUri);
         LogRelativeTransation(result);

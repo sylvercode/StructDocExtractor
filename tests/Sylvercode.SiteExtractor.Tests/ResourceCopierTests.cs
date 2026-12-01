@@ -2,6 +2,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using Sylvercode.SiteExtractor.Observation;
 using Sylvercode.SiteExtractor.Resources;
 using Sylvercode.SiteExtractor.Resources.Processors;
 using Sylvercode.SiteExtractor.Sources;
@@ -15,8 +16,13 @@ public class ResourceCopierTests_Download
 {
     /// <summary>Creates a default DI host configured with an in-memory source, memory data store, and <see cref="ResourceCopier"/>.</summary>
     /// <param name="isOutputPathAbsolute">When <see langword="true"/>, the output path is treated as an absolute path segment.</param>
+    /// <param name="useHelper">Whether to register the copier through the image processor helper.</param>
+    /// <param name="preserveQuery">Whether to register a filter that preserves query parameters.</param>
     /// <returns>A built <see cref="IHost"/> ready for test use.</returns>
-    public static IHost GetDefaultHost(bool isOutputPathAbsolute)
+    public static IHost GetDefaultHost(
+        bool isOutputPathAbsolute,
+        bool useHelper = false,
+        bool preserveQuery = false)
     {
         IHostBuilder builder = Host.CreateDefaultBuilder();
 
@@ -34,7 +40,8 @@ public class ResourceCopierTests_Download
             services.AddMemorySiteSource<byte[]>();
 
             services.AddMemoryDataStore();
-            services.AddSingleton<IUriQueryIdentityFilter, RemoveAllUriQueryIdentityFilter>();
+            if (preserveQuery)
+                services.AddSingleton<IUriQueryIdentityFilter, PreserveAllUriQueryIdentityFilter>();
 
             services.AddOptions<ResourceCopierOptions>().Configure((options) =>
             {
@@ -42,7 +49,10 @@ public class ResourceCopierTests_Download
                 options.OutputPath = "store";
             });
 
-            services.AddSingleton<ResourceCopier>();
+            if (useHelper)
+                services.AddImageCopierProcessor();
+            else
+                services.AddSingleton<ResourceCopier>();
         });
 
         return builder.Build();
@@ -94,6 +104,30 @@ public class ResourceCopierTests_Download
         Assert.Equal([1, 2, 3], result.ToArray());
     }
 
+    [Theory]
+    [InlineData(false, false, "dir/store/logo.png")]
+    [InlineData(true, false, "dir/store/logo.png")]
+    [InlineData(false, true, "dir/logo.png")]
+    [InlineData(true, true, "dir/logo.png")]
+    public void StandaloneCopier_UsesConfiguredOrDefaultQueryFilter(
+        bool useHelper,
+        bool preserveQuery,
+        string expectedPath)
+    {
+        using IHost host = GetDefaultHost(
+            isOutputPathAbsolute: false,
+            useHelper: useHelper,
+            preserveQuery: preserveQuery);
+        Uri sourceUri = new("memory://example.com/input/dir/logo.png?token=a/b");
+        host.Services.GetRequiredService<MemorySiteSource<byte[]>>().Add(sourceUri, [1, 2, 3]);
+
+        host.Services.GetRequiredService<ResourceCopier>().Download(sourceUri);
+
+        MemoryDataStore store = host.Services.GetRequiredService<MemoryDataStore>();
+        MemoryStream copied = Assert.Contains(new Uri(store.BaseUri, expectedPath), store);
+        Assert.Equal(new byte[] { 1, 2, 3 }, copied.ToArray());
+    }
+
     /// <summary>Verifies that attempting to download a non-existent resource throws an <see cref="InvalidOperationException"/>.</summary>
     [Fact]
     public void NotExisting_Throws()
@@ -113,6 +147,56 @@ public class ResourceCopierTests_Download
 /// <summary>Tests for <see cref="ResourceCopier.Process"/> returning a finished result after a successful download.</summary>
 public class ResourceCopierTests_Process
 {
+    [Theory]
+    [InlineData(false, "dir/store/logo.png")]
+    [InlineData(true, "dir/logo.png")]
+    public void Process_StandaloneTranslatorMatchesCopiedDestination(bool preserveQuery, string expectedPath)
+    {
+        using IHost host = ResourceCopierTests_Download.GetDefaultHost(
+            isOutputPathAbsolute: false, preserveQuery: preserveQuery);
+        Uri sourceUri = new("memory://example.com/input/dir/logo.png?token=a/b");
+        host.Services.GetRequiredService<MemorySiteSource<byte[]>>().Add(sourceUri, [1, 2, 3]);
+        IUriQueryIdentityFilter filter = preserveQuery
+            ? new PreserveAllUriQueryIdentityFilter()
+            : UriQueryIdentityFilters.Default;
+        Resource resource = new(sourceUri, filter.Filter(sourceUri), isPullable: true);
+
+        IResourceProcessorResult result = host.Services.GetRequiredService<ResourceCopier>()
+            .Process(resource, new ResourceRepository());
+
+        Uri translated = Assert.IsAssignableFrom<IResourceUriTranslater>(
+            result.ResourceUriTranslaterToSet).Translate(resource, resource.IdentityUri);
+        MemoryDataStore store = host.Services.GetRequiredService<MemoryDataStore>();
+        string path = DataStorePathResolver.Resolve(store.BaseUri, translated).RelativePath;
+        Assert.Equal(expectedPath, path);
+        Assert.Equal(new byte[] { 1, 2, 3 }, store[new Uri(store.BaseUri, path)].ToArray());
+    }
+
+    [Fact]
+    public void Process_DoesNotApplyIdentityFilterToTrackedResource()
+    {
+        using IHost host = ResourceCopierTests_Download.GetDefaultHost(isOutputPathAbsolute: false);
+        CountingQueryFilter filter = new();
+        Uri sourceUri = new("memory://example.com/input/dir/logo.png?token=a/b");
+        host.Services.GetRequiredService<MemorySiteSource<byte[]>>().Add(sourceUri, [1, 2, 3]);
+        Resource resource = new(
+            sourceUri,
+            new Uri("memory://example.com/input/dir/logo.png"),
+            isPullable: true);
+        ResourceCopier copier = new(
+            host.Services.GetRequiredService<ISiteSource<byte[]>>(),
+            host.Services.GetRequiredService<IDataStore>(),
+            host.Services.GetRequiredService<IOptions<ResourceCopierOptions>>(),
+            filter);
+        IResourceProcessorResult result = copier.Process(resource, new ResourceRepository());
+        int callsAfterCopy = filter.Calls;
+
+        new ExtractionUriTranslaterHandler().OnNext(new ResourceProcessed(resource, result));
+        resource.TranslateUri();
+
+        Assert.Equal(0, callsAfterCopy);
+    }
+
     /// <summary>Verifies that a successful copy produces a finished, non-continuing processor result with a URI translater set.</summary>
     [Fact]
     public void Success_FinishedProcess()
@@ -127,7 +211,7 @@ public class ResourceCopierTests_Process
         source.Add(sourceUri, data);
 
         var copier = host.Services.GetRequiredService<ResourceCopier>();
-        Resource resource = new(sourceUri);
+        Resource resource = new(sourceUri, isPullable: true);
 
         // When
         IResourceProcessorResult result = copier.Process(resource, new ResourceRepository());
@@ -139,5 +223,16 @@ public class ResourceCopierTests_Process
         Assert.False(result.IsUnfinished);
         Assert.Empty(result.GetResourceDependencies());
         Assert.Throws<InvalidOperationException>(() => result.ContinueProcess(resource));
+    }
+
+    private sealed class CountingQueryFilter : IUriQueryIdentityFilter
+    {
+        public int Calls { get; private set; }
+
+        public Uri Filter(Uri uri)
+        {
+            Calls++;
+            return uri;
+        }
     }
 }

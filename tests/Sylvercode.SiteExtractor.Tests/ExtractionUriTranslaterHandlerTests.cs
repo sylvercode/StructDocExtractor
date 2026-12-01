@@ -1,7 +1,6 @@
 using Sylvercode.SiteExtractor.Observation;
 using Sylvercode.SiteExtractor.Resources;
 using Sylvercode.SiteExtractor.Tests.Mocks;
-using Sylvercode.SiteExtractor.UriUtils;
 
 namespace Sylvercode.SiteExtractor.Tests;
 
@@ -19,8 +18,7 @@ public class ExtractionUriTranslaterHandlerTests_OnNext
         {
             ResourceUriTranslaterToSet = translater,
         };
-        ExtractionUriTranslaterHandler handler =
-            new(new RemoveAllUriQueryIdentityFilter());
+        ExtractionUriTranslaterHandler handler = new();
 
         handler.OnNext(new ResourceProcessed(resource, result));
 
@@ -35,8 +33,7 @@ public class ExtractionUriTranslaterHandlerTests_OnNext
         Uri sourceUri = new("https://example.com/page");
         Resource resource = new(sourceUri, isPullable: true);
         ResourceProcessorResultMock result = new(processor, resource);
-        ExtractionUriTranslaterHandler handler =
-            new(new RemoveAllUriQueryIdentityFilter());
+        ExtractionUriTranslaterHandler handler = new();
 
         handler.OnNext(new ResourceProcessed(resource, result));
 
@@ -44,19 +41,19 @@ public class ExtractionUriTranslaterHandlerTests_OnNext
     }
 
     [Fact]
-    public void ResourceProcessed_RemovesQueryBeforeTranslation()
+    public void ResourceProcessed_TranslatesSuppliedIdentity()
     {
         ResourceProcessorMock processor = new();
         Resource resource = new(
             new Uri("https://example.com/page?lang=en"),
+            new Uri("https://example.com/page"),
             isPullable: true);
         RecordingTranslater translater = new();
         ResourceProcessorResultMock result = new(processor, resource)
         {
             ResourceUriTranslaterToSet = translater,
         };
-        ExtractionUriTranslaterHandler handler =
-            new(new RemoveAllUriQueryIdentityFilter());
+        ExtractionUriTranslaterHandler handler = new();
 
         handler.OnNext(new ResourceProcessed(resource, result));
         resource.TranslateUri();

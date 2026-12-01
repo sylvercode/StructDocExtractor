@@ -1,5 +1,6 @@
 using Sylvercode.SiteExtractor.Resources;
 using Sylvercode.SiteExtractor.Resources.Processors;
+using Sylvercode.SiteExtractor.UriUtils;
 
 namespace Sylvercode.SiteExtractor.Tests.Mocks;
 
@@ -8,9 +9,21 @@ namespace Sylvercode.SiteExtractor.Tests.Mocks;
 /// Dequeues pre-configured result factories on each <see cref="Process"/> call,
 /// or returns a default <see cref="ResourceProcessorResultMock"/> when none are queued.
 /// </remarks>
-public class ResourceProcessorMock(bool returnsFinishedResultByDefault = true) : IResourceProcessor
+public class ResourceProcessorMock(
+    bool returnsFinishedResultByDefault = true,
+    IUriQueryIdentityFilter? queryIdentityFilter = null) : IResourceProcessor
 {
     private readonly Queue<Func<IResourceProcessor, Resource, IResourceProcessorResult>> _results = new();
+    private readonly IUriQueryIdentityFilter _queryIdentityFilter =
+        queryIdentityFilter ?? UriQueryIdentityFilters.Default;
+
+    /// <inheritdoc/>
+    public Uri GetIdentityUri(Uri sourceUri)
+        => _queryIdentityFilter.Filter(sourceUri.GetUriAndFragment().Item1);
+
+    /// <inheritdoc/>
+    public Resource CreateResource(Uri sourceUri)
+        => new(sourceUri, GetIdentityUri(sourceUri), isPullable: true);
 
     /// <inheritdoc/>
     public IResourceProcessorResult Process(Resource resource, IReadOnlyResourceRepository resourceRepository)
@@ -36,6 +49,6 @@ public class ResourceProcessorMock(bool returnsFinishedResultByDefault = true) :
             ? _results.Dequeue().Invoke(this, resource)
             : returnsFinishedResultByDefault
                 ? new ResourceProcessorResultMock(this, resource)
-                : throw new InvalidOperationException($"No result for: {resource.Uri}");
+                : throw new InvalidOperationException($"No result for: {resource.IdentityUri}");
     }
 }

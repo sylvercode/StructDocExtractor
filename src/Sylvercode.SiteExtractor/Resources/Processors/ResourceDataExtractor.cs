@@ -27,6 +27,7 @@ public partial class ResourceDataExtractor<TExtractionData>(
     IReferencerUpdater? referencerUpdater = null,
     IResourceDependancyFilter? resourceDependancyFilter = null,
     IUriRedirector? uriRedirector = null,
+    IUriQueryIdentityFilter? queryIdentityFilter = null,
     ILogger<ResourceDataExtractor<TExtractionData>>? logger = null) : IResourceDataExtractor<TExtractionData>
 {
     private sealed class ExtractionTaskObserver(
@@ -57,11 +58,28 @@ public partial class ResourceDataExtractor<TExtractionData>(
     private IResourceUriTranslater UriTransler { get; } =
         uriTranslater ?? ResourceUriTranslater.NewBaseTranslater(siteSource.BaseUri, dataStore.BaseUri);
 
+    private readonly IUriQueryIdentityFilter _queryIdentityFilter =
+        queryIdentityFilter ?? UriQueryIdentityFilters.Default;
+
+    /// <inheritdoc/>
+    public Uri GetIdentityUri(Uri sourceUri)
+        => _queryIdentityFilter.Filter(sourceUri.GetUriAndFragment().Item1);
+
+    /// <inheritdoc/>
+    public Resource CreateResource(Uri sourceUri)
+    {
+        Uri sourceWithoutFragment = sourceUri.GetUriAndFragment().Item1;
+        return new Resource(
+            sourceWithoutFragment,
+            GetIdentityUri(sourceWithoutFragment),
+            isPullable: true);
+    }
+
     /// <inheritdoc/>
     public IResourceProcessorResult Extract(Resource resource, IReadOnlyResourceRepository resourceRepository)
     {
-        using var scope = _logger.BeginScope((ResourceUri: resource.Uri, SiteUri: siteSource.BaseUri));
-        TExtractionData extractionData = siteSource.GetData(resource.Uri);
+        using var scope = _logger.BeginScope((ResourceUri: resource.IdentityUri, SiteUri: siteSource.BaseUri));
+        TExtractionData extractionData = siteSource.GetData(resource.SourceUri);
         if (extractionData is null)
         {
             LogNoDataFromSource();
