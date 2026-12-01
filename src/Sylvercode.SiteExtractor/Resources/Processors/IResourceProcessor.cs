@@ -8,11 +8,6 @@ public interface IResourceProcessor
     /// <returns>The fragment-free identity URI for the resource.</returns>
     Uri GetIdentityUri(Uri sourceUri);
 
-    /// <summary>Creates a resource using the identity policy of this processor.</summary>
-    /// <param name="sourceUri">The source URI used to access the resource.</param>
-    /// <returns>A pullable resource whose source and identity URIs are prepared for processing.</returns>
-    Resource CreateResource(Uri sourceUri);
-
     /// <summary>Processes the given resource and returns the outcome of that processing step.</summary>
     /// <param name="resource">The resource to process.</param>
     /// <param name="resourceRepository">The read-only repository of all tracked resources, used to resolve cross-references.</param>

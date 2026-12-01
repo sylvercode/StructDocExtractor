@@ -1,4 +1,5 @@
 ﻿using Sylvercode.SiteExtractor.Resources.Processors;
+using Sylvercode.SiteExtractor.UriUtils;
 namespace Sylvercode.SiteExtractor.Resources;
 
 /// <summary>Coordinates resource discovery, deduplication, and processor assignment by combining a <see cref="ResourceRepository"/> with a <see cref="ResourceQueue"/>.</summary>
@@ -34,8 +35,10 @@ public class ResourcesTracker(IResourceProcessorProvider processorProvider)
         IResourceProcessor? resourceProcessor = processorProvider.GetProcessor(uri);
         hasResourceProcessor = resourceProcessor is not null;
 
-        Resource candidate = resourceProcessor?.CreateResource(uri)
-            ?? new Resource(uri, isPullable: false);
+        Resource candidate = new(
+            uri,
+            resourceProcessor?.GetIdentityUri(uri) ?? uri.GetUriAndFragment().Item1,
+            isPullable: hasResourceProcessor);
         var (resource, isNew) = _resourceRepository.Add(candidate);
         if (resourceProcessor is not null && isNew)
             ResourceQueue.Enqueue(resource, resourceProcessor);

@@ -66,16 +66,6 @@ public partial class ResourceDataExtractor<TExtractionData>(
         => _queryIdentityFilter.Filter(sourceUri.GetUriAndFragment().Item1);
 
     /// <inheritdoc/>
-    public Resource CreateResource(Uri sourceUri)
-    {
-        Uri sourceWithoutFragment = sourceUri.GetUriAndFragment().Item1;
-        return new Resource(
-            sourceWithoutFragment,
-            GetIdentityUri(sourceWithoutFragment),
-            isPullable: true);
-    }
-
-    /// <inheritdoc/>
     public IResourceProcessorResult Extract(Resource resource, IReadOnlyResourceRepository resourceRepository)
     {
         using var scope = _logger.BeginScope((ResourceUri: resource.IdentityUri, SiteUri: siteSource.BaseUri));

@@ -61,7 +61,7 @@ public class ResourceDataExtractorTests_Extract
     [Theory]
     [InlineData(false, "test://mock-input/")]
     [InlineData(true, "test://mock-input/?lang=en")]
-    public void CreateResource_UsesProcessorIdentityPolicy(
+    public void GetIdentityUri_UsesProcessorIdentityPolicy(
         bool preserveQuery,
         string expectedIdentity)
     {
@@ -73,10 +73,9 @@ public class ResourceDataExtractorTests_Extract
         var extractor = host.Services.GetRequiredService<IResourceDataExtractor<Uri>>();
         Uri sourceUri = new("test://mock-input?lang=en#section");
 
-        Resource resource = extractor.CreateResource(sourceUri);
+        Uri identityUri = extractor.GetIdentityUri(sourceUri);
 
-        Assert.Equal(expectedIdentity, resource.IdentityUri.AbsoluteUri);
-        Assert.Equal("test://mock-input/?lang=en", resource.SourceUri.AbsoluteUri);
+        Assert.Equal(expectedIdentity, identityUri.AbsoluteUri);
     }
 
     /// <summary>Verifies that extracting an existing resource with no referenced URIs returns an unfinished result with a single node.</summary>

@@ -51,20 +51,10 @@ public partial class ResourceCopier : IResourceCopiler
     public Uri GetIdentityUri(Uri sourceUri)
         => _queryIdentityFilter.Filter(sourceUri.GetUriAndFragment().Item1);
 
-    /// <inheritdoc/>
-    public Resource CreateResource(Uri sourceUri)
-    {
-        Uri sourceWithoutFragment = sourceUri.GetUriAndFragment().Item1;
-        return new Resource(
-            sourceWithoutFragment,
-            GetIdentityUri(sourceWithoutFragment),
-            isPullable: true);
-    }
-
     /// <summary>Downloads the resource at <paramref name="uri"/> from the site source and writes its bytes to the data store.</summary>
     /// <param name="uri">The URI of the resource to copy.</param>
     public void Download(Uri uri)
-        => Download(CreateResource(uri));
+        => Download(new Resource(uri, GetIdentityUri(uri), isPullable: true));
 
     private void Download(Resource resource)
     {

@@ -24,8 +24,7 @@ public class ResourceRepository(IResourceProcessorProvider? processorProvider = 
     /// <returns>The existing or newly created <see cref="Resource"/>, and a flag indicating whether it was newly added.</returns>
     /// <exception cref="InvalidOperationException">Thrown when the URI is already tracked with a different pullability setting.</exception>
     public (Resource resource, bool isNew) Add(Uri uri, bool isPullable = true)
-        => Add(_processorProvider?.GetProcessor(uri)?.CreateResource(uri)
-            ?? new Resource(uri, isPullable));
+        => Add(new Resource(uri, GetIdentityUri(uri), isPullable));
 
     /// <summary>Adds a processor-created resource, or returns the existing resource with the same identity.</summary>
     /// <param name="candidate">The resource whose source and identity URIs have been prepared by its processor.</param>
@@ -55,7 +54,7 @@ public class ResourceRepository(IResourceProcessorProvider? processorProvider = 
         : this(processorProvider)
     {
         foreach (var uriString in uris)
-            Add(new Uri(uriString));
+            Add(new Uri(uriString), isPullable: false);
     }
 
     /// <inheritdoc/>

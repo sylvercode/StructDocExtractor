@@ -1,4 +1,5 @@
 ﻿using Sylvercode.SiteExtractor.Resources;
+using Sylvercode.SiteExtractor.Tests.Fakes;
 
 namespace Sylvercode.SiteExtractor.Tests;
 
@@ -34,6 +35,31 @@ public class ResourceDictionaryTests_Add
         void action() => resourceDictionary.Add(new Uri("https://example.com#fragment1"), isPullable: false);
 
         // Then
+        Assert.Throws<InvalidOperationException>(action);
+    }
+
+    [Fact]
+    public void AddWithProcessor_PreservesRequestedPullability()
+    {
+        ResourceRepository repository = new(new FakeResourceProcessoProvider(true));
+        Uri sourceUri = new("https://example.com/page?token=value");
+
+        Resource resource = repository.Add(sourceUri, isPullable: false).resource;
+
+        Assert.False(resource.State.IsPullable);
+        Assert.Equal(new Uri("https://example.com/page"), resource.IdentityUri);
+    }
+
+    [Fact]
+    public void AddWithProcessor_ConflictingPullabilityThrows()
+    {
+        ResourceRepository repository = new(new FakeResourceProcessoProvider(true));
+        repository.Add(new Uri("https://example.com/page?token=first"), isPullable: true);
+
+        void action() => repository.Add(
+            new Uri("https://example.com/page?token=second"),
+            isPullable: false);
+
         Assert.Throws<InvalidOperationException>(action);
     }
 }

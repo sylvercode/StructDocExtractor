@@ -22,10 +22,6 @@ public class ResourceProcessorMock(
         => _queryIdentityFilter.Filter(sourceUri.GetUriAndFragment().Item1);
 
     /// <inheritdoc/>
-    public Resource CreateResource(Uri sourceUri)
-        => new(sourceUri, GetIdentityUri(sourceUri), isPullable: true);
-
-    /// <inheritdoc/>
     public IResourceProcessorResult Process(Resource resource, IReadOnlyResourceRepository resourceRepository)
         => ProcessResult(resource, resourceRepository);
 

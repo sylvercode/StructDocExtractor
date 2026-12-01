@@ -14,7 +14,8 @@ public class MarkdownReferencerUpdaterTests_UpdateReferencers
         {
             new Uri("http://example.com/ref?token=first")
         };
-        Resource referencerResource = resources.Add(new Uri("http://example.com/referer")).resource;
+        Resource referencerResource = resources.Add(
+            new Uri("http://example.com/referer"), isPullable: false).resource;
         PrepareOutputDestinations(resources);
 
         new MarkdownReferencerUpdater().UpdateReferencers(referencerResource, [referencer], resources);
@@ -78,7 +79,8 @@ public class MarkdownReferencerUpdaterTests_UpdateReferencers
         // Given
         ReferencerNode referencer = new("http://example.com/ref");
         ResourceRepository resources = new(["http://example.com/otherref"]);
-        Resource referencerResource = resources.Add(new Uri("http://example.com/referer")).resource;
+        Resource referencerResource = resources.Add(
+            new Uri("http://example.com/referer"), isPullable: false).resource;
         PrepareOutputDestinations(resources);
         MarkdownReferencerUpdater referencerUpdater = new();
 
@@ -96,7 +98,8 @@ public class MarkdownReferencerUpdaterTests_UpdateReferencers
         // Given
         ReferencerNode referencer = new("http://example.com/referer#frag");
         ResourceRepository resources = new(["http://example.com/referer#frag"]);
-        Resource referencerResource = resources.Add(new Uri("http://example.com/referer")).resource;
+        Resource referencerResource = resources.Add(
+            new Uri("http://example.com/referer"), isPullable: false).resource;
         PrepareOutputDestinations(resources);
         MarkdownReferencerUpdater referencerUpdater = new();
 
@@ -120,9 +123,10 @@ public class MarkdownReferencerUpdaterTests_UpdateReferencers
         ReferencerNode referencer = new(reference);
         ResourceRepository resources = new([reference]);
         for (int i = 1; i <= 5; i++)
-            resources.Add(new Uri(reference + i));
+            resources.Add(new Uri(reference + i), isPullable: false);
 
-        Resource referencerResource = resources.Add(new Uri("http://example.com/referer")).resource;
+        Resource referencerResource = resources.Add(
+            new Uri("http://example.com/referer"), isPullable: false).resource;
         PrepareOutputDestinations(resources);
         MarkdownReferencerUpdater referencerUpdater = new();
 
@@ -145,7 +149,8 @@ public class MarkdownReferencerUpdaterTests_UpdateReferencers
         // Given
         ReferencerNode referencer = new("http://example.com/ref");
         ResourceRepository resources = new(["http://example.com/ref", "http://example.com/folder/ref"]);
-        Resource referencerResource = resources.Add(new Uri("http://example.com/referer")).resource;
+        Resource referencerResource = resources.Add(
+            new Uri("http://example.com/referer"), isPullable: false).resource;
         PrepareOutputDestinations(resources);
         MarkdownReferencerUpdater referencerUpdater = new();
 
