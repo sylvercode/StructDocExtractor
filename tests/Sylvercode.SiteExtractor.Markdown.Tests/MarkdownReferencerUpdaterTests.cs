@@ -1,10 +1,28 @@
 using Sylvercode.SiteExtractor.Resources;
+using Sylvercode.SiteExtractor.Tests.Fakes;
 using Sylvercode.StructDocExtractor.Model;
 namespace Sylvercode.SiteExtractor.Markdown.Tests;
 
 /// <summary>Tests for <see cref="MarkdownReferencerUpdater.UpdateReferencers"/> rewriting Markdown links.</summary>
 public class MarkdownReferencerUpdaterTests_UpdateReferencers
 {
+    [Fact]
+    public void QueryVariantReference_ResolvesIdentityAndPreservesFragment()
+    {
+        ReferencerNode referencer = new("http://example.com/ref?token=second#frag");
+        ResourceRepository resources = new(new FakeResourceProcessoProvider(true))
+        {
+            new Uri("http://example.com/ref?token=first")
+        };
+        Resource referencerResource = resources.Add(
+            new Uri("http://example.com/referer"), isPullable: false).resource;
+        PrepareOutputDestinations(resources);
+
+        new MarkdownReferencerUpdater().UpdateReferencers(referencerResource, [referencer], resources);
+
+        Assert.Equal("wiki:ref#^frag", referencer.Reference);
+    }
+
     /// <summary>Gets the base URI translater used across test cases.</summary>
     public static ResourceUriTranslater BaseTranslater { get; } = ResourceUriTranslater.NewBaseTranslater(
         new Uri("http://example.com/"),
@@ -27,10 +45,13 @@ public class MarkdownReferencerUpdaterTests_UpdateReferencers
         public void UpdateReference(string newReference) => Reference = newReference;
     }
 
-    private static void AssingUriTranlater(ResourceRepository resources)
+    private static void PrepareOutputDestinations(ResourceRepository resources)
     {
-        foreach (var resource in resources)
+        foreach (Resource resource in resources)
+        {
             resource.UriTranslater = BaseTranslater;
+            resource.MarkAsExtractionPrepared();
+        }
     }
 
     /// <summary>Verifies that a fragment-only reference is converted to the Obsidian wiki-link format.</summary>
@@ -41,7 +62,7 @@ public class MarkdownReferencerUpdaterTests_UpdateReferencers
         ReferencerNode referencer = new("#fragment");
         ResourceRepository resources = [];
         Resource referencerResource = resources.Add(new Uri("http://example.com/")).resource;
-        AssingUriTranlater(resources);
+        PrepareOutputDestinations(resources);
         MarkdownReferencerUpdater referencerUpdater = new();
 
         // When
@@ -58,8 +79,9 @@ public class MarkdownReferencerUpdaterTests_UpdateReferencers
         // Given
         ReferencerNode referencer = new("http://example.com/ref");
         ResourceRepository resources = new(["http://example.com/otherref"]);
-        Resource referencerResource = resources.Add(new Uri("http://example.com/referer")).resource;
-        AssingUriTranlater(resources);
+        Resource referencerResource = resources.Add(
+            new Uri("http://example.com/referer"), isPullable: false).resource;
+        PrepareOutputDestinations(resources);
         MarkdownReferencerUpdater referencerUpdater = new();
 
         // When
@@ -76,8 +98,9 @@ public class MarkdownReferencerUpdaterTests_UpdateReferencers
         // Given
         ReferencerNode referencer = new("http://example.com/referer#frag");
         ResourceRepository resources = new(["http://example.com/referer#frag"]);
-        Resource referencerResource = resources.Add(new Uri("http://example.com/referer")).resource;
-        AssingUriTranlater(resources);
+        Resource referencerResource = resources.Add(
+            new Uri("http://example.com/referer"), isPullable: false).resource;
+        PrepareOutputDestinations(resources);
         MarkdownReferencerUpdater referencerUpdater = new();
 
         // When
@@ -100,10 +123,11 @@ public class MarkdownReferencerUpdaterTests_UpdateReferencers
         ReferencerNode referencer = new(reference);
         ResourceRepository resources = new([reference]);
         for (int i = 1; i <= 5; i++)
-            resources.Add(new Uri(reference + i));
+            resources.Add(new Uri(reference + i), isPullable: false);
 
-        Resource referencerResource = resources.Add(new Uri("http://example.com/referer")).resource;
-        AssingUriTranlater(resources);
+        Resource referencerResource = resources.Add(
+            new Uri("http://example.com/referer"), isPullable: false).resource;
+        PrepareOutputDestinations(resources);
         MarkdownReferencerUpdater referencerUpdater = new();
 
         // When
@@ -111,6 +135,11 @@ public class MarkdownReferencerUpdaterTests_UpdateReferencers
 
         // Then
         Assert.Equal(expected, referencer.Reference);
+        Assert.All(
+            resources,
+            resource => Assert.Equal(
+                ResourceExtractionState.ExtractionPrepared,
+                resource.State.ExtractionState));
     }
 
     /// <summary>Verifies that when a file name is not unique across the repository the reference is set to the translated relative URI.</summary>
@@ -120,8 +149,9 @@ public class MarkdownReferencerUpdaterTests_UpdateReferencers
         // Given
         ReferencerNode referencer = new("http://example.com/ref");
         ResourceRepository resources = new(["http://example.com/ref", "http://example.com/folder/ref"]);
-        Resource referencerResource = resources.Add(new Uri("http://example.com/referer")).resource;
-        AssingUriTranlater(resources);
+        Resource referencerResource = resources.Add(
+            new Uri("http://example.com/referer"), isPullable: false).resource;
+        PrepareOutputDestinations(resources);
         MarkdownReferencerUpdater referencerUpdater = new();
 
         // When
@@ -129,5 +159,10 @@ public class MarkdownReferencerUpdaterTests_UpdateReferencers
 
         // Then
         Assert.Equal("ref", referencer.Reference);
+        Assert.All(
+            resources,
+            resource => Assert.Equal(
+                ResourceExtractionState.ExtractionPrepared,
+                resource.State.ExtractionState));
     }
 }

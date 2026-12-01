@@ -1,4 +1,5 @@
 ﻿using Sylvercode.SiteExtractor.Resources;
+using Sylvercode.SiteExtractor.Tests.Fakes;
 
 namespace Sylvercode.SiteExtractor.Tests;
 
@@ -36,6 +37,31 @@ public class ResourceDictionaryTests_Add
         // Then
         Assert.Throws<InvalidOperationException>(action);
     }
+
+    [Fact]
+    public void AddWithProcessor_PreservesRequestedPullability()
+    {
+        ResourceRepository repository = new(new FakeResourceProcessoProvider(true));
+        Uri sourceUri = new("https://example.com/page?token=value");
+
+        Resource resource = repository.Add(sourceUri, isPullable: false).resource;
+
+        Assert.False(resource.State.IsPullable);
+        Assert.Equal(new Uri("https://example.com/page"), resource.IdentityUri);
+    }
+
+    [Fact]
+    public void AddWithProcessor_ConflictingPullabilityThrows()
+    {
+        ResourceRepository repository = new(new FakeResourceProcessoProvider(true));
+        repository.Add(new Uri("https://example.com/page?token=first"), isPullable: true);
+
+        void action() => repository.Add(
+            new Uri("https://example.com/page?token=second"),
+            isPullable: false);
+
+        Assert.Throws<InvalidOperationException>(action);
+    }
 }
 
 /// <summary>Tests for <see cref="ResourceRepository"/> index lookup by URI.</summary>
@@ -67,7 +93,7 @@ public class ResourceDictionaryTests_Index
         Resource resource = resourceDictionary[new Uri("https://example.com")];
 
         // Then
-        Assert.Equal("https://example.com/", resource.Uri.AbsoluteUri);
+        Assert.Equal("https://example.com/", resource.IdentityUri.AbsoluteUri);
     }
 
     /// <summary>Verifies that a fragment URI resolves to the base resource entry.</summary>
@@ -82,7 +108,7 @@ public class ResourceDictionaryTests_Index
         Resource resource = resourceDictionary[new Uri("https://example.com#fragment1")];
 
         // Then
-        Assert.Equal("https://example.com/", resource.Uri.AbsoluteUri);
+        Assert.Equal("https://example.com/", resource.IdentityUri.AbsoluteUri);
     }
 
     /// <summary>Verifies that any fragment of a registered base URI resolves to the same resource entry.</summary>
@@ -97,7 +123,7 @@ public class ResourceDictionaryTests_Index
         Resource resource = resourceDictionary[new Uri("https://example.com#fragment2")];
 
         // Then
-        Assert.Equal("https://example.com/", resource.Uri.AbsoluteUri);
+        Assert.Equal("https://example.com/", resource.IdentityUri.AbsoluteUri);
     }
 }
 
