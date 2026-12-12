@@ -145,3 +145,28 @@ public class NodeScoreCriteriaSet_CalculateScore
         Assert.Empty(score);
     }
 }
+
+public class NodeScoreCriteriaSetCollection_Matches
+{
+    [Fact]
+    public void AnyMatchingCriteriaSet_ReturnsTrue()
+    {
+        NodeScoreCriteriaSet<BasicNodeDiscriminator> nonMatching =
+            new(BasicNodeScoreDataSubCriterion.Instance);
+        NodeScoreCriteriaSet<BasicNodeDiscriminator> matching =
+            new(BasicNodeScoreIdSubCriterion.ByDefaultId);
+        NodeScoreCriteriaSetCollection<BasicNodeDiscriminator> criteria =
+            new([nonMatching, matching]);
+
+        Assert.True(criteria.MatchesAny(BasicNodeDiscriminator.NewDefault()));
+    }
+
+    [Fact]
+    public void NoMatchingCriteriaSet_ReturnsFalse()
+    {
+        NodeScoreCriteriaSetCollection<BasicNodeDiscriminator> criteria =
+            new([new(BasicNodeScoreIdSubCriterion.ByDefaultId)]);
+
+        Assert.False(criteria.MatchesAny(BasicNodeDiscriminator.NewWrongIdAndData()));
+    }
+}
