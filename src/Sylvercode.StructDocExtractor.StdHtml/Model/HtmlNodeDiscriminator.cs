@@ -14,8 +14,14 @@ public class HtmlNodeDiscriminator(string id = "", string[]? styleClass = null, 
     /// <summary>Gets the CSS class names applied to the HTML element.</summary>
     public string[] StyleClass { get; init; } = styleClass ?? [];
     /// <summary>Gets the HTML tag name of the element (e.g., <c>div</c>, <c>p</c>).</summary>
-    public string TagName { get; init; } =
-        tagName == PlainTextTagName ? tagName : tagName.ToLowerInvariant();
+    public string TagName
+    {
+        get;
+        init => field = NormalizeTagName(value);
+    } = NormalizeTagName(tagName);
+
+    private static string NormalizeTagName(string tagName)
+        => tagName == PlainTextTagName ? tagName : tagName.ToLowerInvariant();
 
     /// <summary>Returns a combined discriminator string in <c>tagName#id.class1.class2</c> format.</summary>
     /// <returns>A string combining tag name, id, and class names for diagnostic and matching purposes.</returns>
