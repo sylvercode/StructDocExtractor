@@ -1,8 +1,9 @@
 ﻿using Sylvercode.SiteExtractor.Resources.Processors;
-
+using Sylvercode.SiteExtractor.UriUtils;
 namespace Sylvercode.SiteExtractor.Resources;
 
 /// <summary>Coordinates resource discovery, deduplication, and processor assignment by combining a <see cref="ResourceRepository"/> with a <see cref="ResourceQueue"/>.</summary>
+/// <param name="processorProvider">The provider used to select a resource processor.</param>
 /// <remarks>
 /// When a new URI is added via <see cref="AddResource(Uri)"/>, the tracker resolves the appropriate
 /// <see cref="IResourceProcessor"/> from the injected <see cref="IResourceProcessorProvider"/> and enqueues
@@ -12,7 +13,7 @@ namespace Sylvercode.SiteExtractor.Resources;
 /// </remarks>
 public class ResourcesTracker(IResourceProcessorProvider processorProvider)
 {
-    private readonly ResourceRepository _resourceRepository = [];
+    private readonly ResourceRepository _resourceRepository = new(processorProvider);
 
     /// <summary>Gets the read-only view of all resources discovered so far.</summary>
     public IReadOnlyResourceRepository Resources => _resourceRepository;
@@ -34,7 +35,11 @@ public class ResourcesTracker(IResourceProcessorProvider processorProvider)
         IResourceProcessor? resourceProcessor = processorProvider.GetProcessor(uri);
         hasResourceProcessor = resourceProcessor is not null;
 
-        var (resource, isNew) = _resourceRepository.Add(uri, resourceProcessor is not null);
+        Resource candidate = new(
+            uri,
+            resourceProcessor?.GetIdentityUri(uri) ?? uri.GetUriAndFragment().Item1,
+            isPullable: hasResourceProcessor);
+        var (resource, isNew) = _resourceRepository.Add(candidate);
         if (resourceProcessor is not null && isNew)
             ResourceQueue.Enqueue(resource, resourceProcessor);
 

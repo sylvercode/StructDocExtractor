@@ -40,7 +40,7 @@ public class MarkdownUriTranslaterTests_Translate
         var translater = host.Services.GetRequiredService<MarkdownUriTranslater>();
 
         // When
-        Uri result = translater.Translate(resource, resource.Uri);
+        Uri result = translater.Translate(resource, new Uri(input));
 
         // Then
         Assert.Equal(expected, Uri.UnescapeDataString(result.ToString()));
@@ -63,7 +63,7 @@ public class MarkdownUriTranslaterTests_Translate
         var translater = host.Services.GetRequiredService<MarkdownUriTranslater>();
 
         // When
-        Uri result = translater.Translate(resource, resource.Uri);
+        Uri result = translater.Translate(resource, new Uri(input));
 
         // Then
         Assert.Equal(expected, Uri.UnescapeDataString(result.ToString()));

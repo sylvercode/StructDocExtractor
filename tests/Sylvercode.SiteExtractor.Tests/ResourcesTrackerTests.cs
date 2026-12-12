@@ -1,6 +1,7 @@
 ﻿using Sylvercode.SiteExtractor.Resources;
 using Sylvercode.SiteExtractor.Tests.Fakes;
 using Sylvercode.SiteExtractor.Tests.Stubs;
+using Sylvercode.SiteExtractor.UriUtils;
 using Sylvercode.StructDocExtractor.Extraction;
 using Sylvercode.StructDocExtractor.Tests.Stubs;
 
@@ -48,5 +49,40 @@ public class ResourcesTrackerTests_AddResource
         // Assert
         Resource entry = Assert.Contains(uri, resourcesTracker.Resources.AsDictionary());
         Assert.True(entry.State.IsPullable);
+    }
+
+    [Fact]
+    public void AddResource_QueryVariantsShareFilteredIdentity()
+    {
+        ResourcesTracker tracker = new(new FakeResourceProcessoProvider(returnsProcessor: true));
+        Uri first = new("https://example.com/image.png?token=first");
+        Uri second = new("https://example.com/image.png?token=second");
+
+        Assert.True(tracker.AddResource(first));
+        Assert.False(tracker.AddResource(second));
+        Resource resource = Assert.Single(tracker.Resources);
+        Assert.Equal(new Uri("https://example.com/image.png"), resource.IdentityUri);
+        Assert.Equal(first, resource.SourceUri);
+        Assert.Same(resource, tracker.Resources[second]);
+        Assert.True(tracker.Resources.TryGetResourceForUri(
+            new Uri("https://example.com/image.png?token=second#detail"), out Resource? found));
+        Assert.Same(resource, found);
+    }
+
+    [Fact]
+    public void AddResource_PreserveAllKeepsQueryVariantsDistinct()
+    {
+        ResourcesTracker tracker = new(
+            new FakeResourceProcessoProvider(
+                returnsProcessor: true,
+                new PreserveAllUriQueryIdentityFilter()));
+        Uri first = new("https://example.com/image.png?token=first");
+        Uri second = new("https://example.com/image.png?token=second");
+
+        Assert.True(tracker.AddResource(first));
+        Assert.True(tracker.AddResource(second));
+        Assert.Equal(2, tracker.Resources.Count);
+        Assert.Equal(first, tracker.Resources[first].IdentityUri);
+        Assert.Equal(second, tracker.Resources[second].SourceUri);
     }
 }

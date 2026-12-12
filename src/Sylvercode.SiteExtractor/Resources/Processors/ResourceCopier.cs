@@ -13,6 +13,7 @@ namespace Sylvercode.SiteExtractor.Resources.Processors;
 /// <see cref="StaticDirUriTranslater"/> is used; otherwise a <see cref="RelativeUriTranslater"/> resolves
 /// the path relative to the source base URI.  The resolved <see cref="ResourceUriTranslater"/> is applied
 /// to the resource so that subsequent URI-translation calls reflect the copied output location.
+/// The source URI is retained for downloading while the resource identity is used for the destination.
 /// </remarks>
 public partial class ResourceCopier : IResourceCopiler
 {
@@ -22,31 +23,43 @@ public partial class ResourceCopier : IResourceCopiler
 
     private readonly IUriTranslater _uriTranslater;
 
-    private readonly ResourceUriTranslater _resourceUriTranslater;
+    private readonly IUriQueryIdentityFilter _queryIdentityFilter;
+
+    private readonly IResourceUriTranslater _resourceUriTranslater;
 
     /// <summary>Initializes a new instance of <see cref="ResourceCopier"/>.</summary>
     /// <param name="siteSource">The binary site source used to fetch raw resource bytes.</param>
     /// <param name="dataStore">The data store where copied bytes are written.</param>
     /// <param name="options">Options controlling the output path and whether it is absolute or relative.</param>
+    /// <param name="queryIdentityFilter">The policy used to identify resources downloaded directly.</param>
     /// <param name="loggerFactory">Optional factory used to create loggers for URI translater components.</param>
     public ResourceCopier(
         ISiteSource<byte[]> siteSource,
         IDataStore dataStore,
         IOptions<ResourceCopierOptions> options,
+        IUriQueryIdentityFilter? queryIdentityFilter = null,
         ILoggerFactory? loggerFactory = null)
     {
         _siteSource = siteSource;
         _dataStore = dataStore;
+        _queryIdentityFilter = queryIdentityFilter ?? UriQueryIdentityFilters.Default;
         _uriTranslater = NewUriTranslater(options.Value, siteSource.BaseUri, loggerFactory);
-        _resourceUriTranslater = new(_uriTranslater);
+        _resourceUriTranslater = new ResourceUriTranslater(_uriTranslater);
     }
+
+    /// <inheritdoc/>
+    public Uri GetIdentityUri(Uri sourceUri)
+        => _queryIdentityFilter.Filter(sourceUri.GetUriAndFragment().Item1);
 
     /// <summary>Downloads the resource at <paramref name="uri"/> from the site source and writes its bytes to the data store.</summary>
     /// <param name="uri">The URI of the resource to copy.</param>
     public void Download(Uri uri)
+        => Download(new Resource(uri, GetIdentityUri(uri), isPullable: true));
+
+    private void Download(Resource resource)
     {
-        byte[] file = _siteSource.GetData(uri);
-        using var stream = _dataStore.GetStream(_uriTranslater.Translate(uri));
+        byte[] file = _siteSource.GetData(resource.SourceUri);
+        using var stream = _dataStore.GetStream(_uriTranslater.Translate(resource.IdentityUri));
         stream.Write(file);
     }
 
@@ -72,8 +85,12 @@ public partial class ResourceCopier : IResourceCopiler
     /// <inheritdoc/>
     public IResourceProcessorResult Process(Resource resource, IReadOnlyResourceRepository resourceRepository)
     {
-        Download(resource.Uri);
-        return new FinishedProcessResult(this, resource, _resourceUriTranslater);
+        Download(resource);
+        return new FinishedProcessResult(
+            this,
+            _resourceUriTranslater,
+            ResourceExtractionState.OutputProduced,
+            ResourceOutputKind.Asset);
     }
     #endregion
 }

@@ -17,7 +17,7 @@ public class ResourceTests_TranslateUri
         };
 
         // When
-        Uri result = resource.TranslateUri(sourceUri);
+        Uri result = resource.TranslateUri();
 
         // Then
         Assert.Equal(new Uri("https://test.com/resource"), result);
@@ -35,15 +35,46 @@ public class ResourceTests_TranslateUri
         };
 
         // When
-        Uri result = resource.TranslateUri(new Uri("https://example.com/resource#fragment"));
+        Uri result = resource.TranslateReference(new Uri("https://example.com/resource#fragment"));
 
         // Then
-        Assert.Equal(new Uri("https://test.com/resource#fragment"), result);
+        Assert.Equal("https://test.com/resource#fragment", result.AbsoluteUri);
     }
 
-    /// <summary>Verifies that translating a URI whose base does not match the resource URI throws an <see cref="ArgumentException"/>.</summary>
     [Fact]
-    public void WrongBase_Throw()
+    public void Identity_PreservesEscapedPathAndOriginalQuery()
+    {
+        Uri sourceUri = new("https://example.com/report%23a.md?token=a%2Fb#section");
+        Resource resource = new(
+            sourceUri,
+            new Uri("https://example.com/report%23a.md"),
+            isPullable: true);
+
+        Assert.Equal("https://example.com/report%23a.md", resource.IdentityUri.AbsoluteUri);
+        Assert.Equal("https://example.com/report%23a.md?token=a%2Fb", resource.SourceUri.AbsoluteUri);
+    }
+
+    [Fact]
+    public void QueryVariantWithFragment_UsesIdentityAndPreservesFragment()
+    {
+        Resource resource = new(
+            new Uri("https://example.com/resource?token=first"),
+            new Uri("https://example.com/resource"),
+            isPullable: true)
+        {
+            UriTranslater = ResourceUriTranslater.NewBaseTranslater(
+                new Uri("https://example.com/"), new Uri("https://test.com/")),
+        };
+
+        Uri result = resource.TranslateReference(
+            new Uri("https://example.com/resource?token=second#fragment"));
+
+        Assert.Equal("https://test.com/resource#fragment", result.AbsoluteUri);
+    }
+
+    /// <summary>Verifies that translation uses the resource identity rather than an alternative reference URI.</summary>
+    [Fact]
+    public void ReferenceUri_UsesResourceIdentity()
     {
         // Given
         Uri sourceUri = new("https://example.com/resource");
@@ -53,9 +84,10 @@ public class ResourceTests_TranslateUri
         };
 
         // When
-        void act() => resource.TranslateUri(new Uri("https://wrong.com/resource#fragment"));
+        Uri result = resource.TranslateReference(
+            new Uri("https://wrong.com/resource#fragment"));
 
         // Then
-        Assert.Throws<ArgumentException>(act);
+        Assert.Equal("https://test.com/resource#fragment", result.AbsoluteUri);
     }
 }

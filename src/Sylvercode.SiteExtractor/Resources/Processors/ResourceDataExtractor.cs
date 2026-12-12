@@ -27,6 +27,7 @@ public partial class ResourceDataExtractor<TExtractionData>(
     IReferencerUpdater? referencerUpdater = null,
     IResourceDependancyFilter? resourceDependancyFilter = null,
     IUriRedirector? uriRedirector = null,
+    IUriQueryIdentityFilter? queryIdentityFilter = null,
     ILogger<ResourceDataExtractor<TExtractionData>>? logger = null) : IResourceDataExtractor<TExtractionData>
 {
     private sealed class ExtractionTaskObserver(
@@ -57,15 +58,24 @@ public partial class ResourceDataExtractor<TExtractionData>(
     private IResourceUriTranslater UriTransler { get; } =
         uriTranslater ?? ResourceUriTranslater.NewBaseTranslater(siteSource.BaseUri, dataStore.BaseUri);
 
+    private readonly IUriQueryIdentityFilter _queryIdentityFilter =
+        queryIdentityFilter ?? UriQueryIdentityFilters.Default;
+
+    /// <inheritdoc/>
+    public Uri GetIdentityUri(Uri sourceUri)
+        => _queryIdentityFilter.Filter(sourceUri.GetUriAndFragment().Item1);
+
     /// <inheritdoc/>
     public IResourceProcessorResult Extract(Resource resource, IReadOnlyResourceRepository resourceRepository)
     {
-        using var scope = _logger.BeginScope((ResourceUri: resource.Uri, SiteUri: siteSource.BaseUri));
-        TExtractionData extractionData = siteSource.GetData(resource.Uri);
+        using var scope = _logger.BeginScope((ResourceUri: resource.IdentityUri, SiteUri: siteSource.BaseUri));
+        TExtractionData extractionData = siteSource.GetData(resource.SourceUri);
         if (extractionData is null)
         {
             LogNoDataFromSource();
-            return new FinishedProcessResult(this, resource);
+            return new FinishedProcessResult(
+                this,
+                extractionState: ResourceExtractionState.NoSourceData);
         }
 
         ExtractionTaskObserver observer = new(resourceDependancyFilter, uriRedirector);
@@ -86,7 +96,9 @@ public partial class ResourceDataExtractor<TExtractionData>(
         if (result.StructDocNodes.Count == 0)
         {
             LogNoNodeFromSource();
-            return new FinishedProcessResult(this, resource);
+            return new FinishedProcessResult(
+                this,
+                extractionState: ResourceExtractionState.NoOutput);
         }
 
         if (_logger.IsEnabled(LogLevel.Debug))
@@ -100,7 +112,6 @@ public partial class ResourceDataExtractor<TExtractionData>(
 
         return new DataExtractedProcessorResult<TExtractionData>(
             this,
-            resource,
             resourceRepository,
             result,
             UriTransler,
@@ -110,21 +121,27 @@ public partial class ResourceDataExtractor<TExtractionData>(
 
     /// <summary>Performs the second processing phase: updates URI references and serializes the extracted document tree to the data store.</summary>
     /// <param name="lastResult">The unfinished result from the first <see cref="Extract"/> call.</param>
+    /// <param name="resource">The tracked resource whose continuation is completing.</param>
     /// <returns>A finished <see cref="FinishedProcessResult"/> once serialization is complete.</returns>
-    public IResourceProcessorResult ContinueExtraction(DataExtractedProcessorResult<TExtractionData> lastResult)
+    public IResourceProcessorResult ContinueExtraction(
+        DataExtractedProcessorResult<TExtractionData> lastResult,
+        Resource resource)
     {
         referencerUpdater?.UpdateReferencers(
-            lastResult.Resource,
+            resource,
             lastResult.Referencers,
             lastResult.ResourceRepository);
 
         using TextWriter writer = GetTextWriter(
-            lastResult.Resource.TranslateUri(),
+            resource.TranslateUri(),
             serisalizer.TextWriterProvider);
 
         serisalizer.Serialize(writer, lastResult.Result.StructDocNodes[0]);
 
-        return new FinishedProcessResult(this, lastResult.Resource);
+        return new FinishedProcessResult(
+            this,
+            extractionState: ResourceExtractionState.OutputProduced,
+            outputKind: ResourceOutputKind.Document);
     }
 
     private TextWriter GetTextWriter(Uri uri, ITextWriterProvider? textWriterProvider)
