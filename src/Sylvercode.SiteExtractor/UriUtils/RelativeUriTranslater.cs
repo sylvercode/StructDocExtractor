@@ -31,6 +31,17 @@ public partial class RelativeUriTranslater(
         ));
 
         Uri relativeUri = SourceBaseUri.MakeRelativeUri(uri);
+        if (relativeUri.IsAbsoluteUri)
+        {
+            string externalFileName = Path.GetFileName(uri.AbsolutePath);
+            relativeUri = string.IsNullOrEmpty(outputPath)
+                ? new Uri(externalFileName, UriKind.Relative)
+                : new Uri(Path.Combine(outputPath, externalFileName), UriKind.Relative);
+
+            LogRelativeTransation(relativeUri);
+            return relativeUri;
+        }
+
         if (!string.IsNullOrEmpty(outputPath))
         {
             string fileName = Path.GetFileName(relativeUri.ToString());

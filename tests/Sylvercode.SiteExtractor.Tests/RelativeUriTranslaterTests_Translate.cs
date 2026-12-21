@@ -13,6 +13,8 @@ public class RelativeUriTranslaterTests_Translate
     [InlineData("https://www.example.com/dir/test.html", "", "dir/test.html")]
     [InlineData("https://www.example.com/dir1/dir2/test.html", "out", "dir1/dir2/out/test.html")]
     [InlineData("https://www.example.com/dir1/dir2/test.html", "", "dir1/dir2/test.html")]
+    [InlineData("https://media.example.com/images/test.png", "assets", "assets/test.png")]
+    [InlineData("https://media.example.com/images/test.png", "", "test.png")]
     public void WithValideUri_ReturnsRelativeToSource(string input, string outputPath, string expected)
     {
         // Arrange

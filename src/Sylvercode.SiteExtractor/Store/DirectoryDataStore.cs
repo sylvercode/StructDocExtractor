@@ -26,7 +26,8 @@ public partial class DirectoryDataStore(
             if (baseUri.IsAbsoluteUri)
                 return baseUri;
 
-            return new Uri(Path.Combine(Directory.GetCurrentDirectory(), baseUri.ToString()));
+            string fullPath = Path.GetFullPath(Uri.UnescapeDataString(baseUri.ToString()));
+            return new Uri(fullPath, UriKind.Absolute);
         }
     }
 
